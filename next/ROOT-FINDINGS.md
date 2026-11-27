@@ -5539,3 +5539,82 @@ Mirror `main` = `6b6043c` (`git subtree split --prefix=next e3432c8`, fast-forwa
 | remote heads after | `gh-pages 59a889e`, mirror `main 6b6043c` | `deploy16-07` |
 
 No compatibility measurement against the rollback build was needed: this set adds no stored field (measured above).
+
+## 2026-11-27 — the certificate as a file: J1–J6 (BUILT, NOT DEPLOYED; branch `feat/cert-export`)
+
+RULED 2026-11-27: Samir printed both certificates from Chrome 158 on Windows — one A4 page each, nothing clipped, the
+ring once, the long hatch date wrapped in its own cell clear of the sex field: faults (a)–(d) accepted as fixed on his
+machine. The four-line date wrap goes to the design chat. J1–J6 by the route recommended in Step 3 (22 and 27 Nov).
+
+**What was built** (`app/cert/export.ts`, imported by `app/cert/view.tsx` on demand):
+- **J1.** «تنزيل PDF» (A4) and «تنزيل صورة» (9:16). The capture is modern-screenshot 4.7.0 (MIT, no dependencies;
+  the maintained fork of html-to-image — 4.7.0 of 2026-04 against html-to-image's last release of 2025-04 — 13.9 KB
+  against 6.7 KB gzip as packages). The image: a PNG of 1080 × 1920 (the 405 × 720 sheet × 1080/405). The PDF: one
+  A4 landscape page (841.89 × 595.28 pt) holding the sheet as a JPEG (quality 0.92) at **200 dpi** — 2339 × 1654 px —
+  written by `onePagePdf()` (catalog, page tree, page, one DCTDecode image XObject, the content stream, the xref).
+- **J2.** Its own chunk (`30ue1d9_o1xmq.js` in this build: 25,700 B, **10,165 B gzip**), fetched on the first press;
+  the worker precaches every file of the build (`scripts/build-sw.mjs`), so both downloads work offline (measured).
+  The whole build grows by **11,021 B gzip** (334,610 → 345,631 B across its JS; the rest is the certificate's own
+  chunk, +0.4 KB, and the strings).
+- **J3.** `exportFileName()`: «<ring>-<name>.<ext>» — the primary ring as the certificate prints it, the name as
+  stored (NFC). No name: «<ring>»; no ring: «<name>»; neither: the id's first 8 characters (the certificate's own
+  title fallback — PROPOSED). A placeholder's stored name never names a file. Made safe: `< > : " / \ | ? *`, the C0
+  controls and DEL are replaced by «_»; the bidirectional controls (U+061C, U+200E/F, U+202A–202E, U+2066–2069) are
+  removed; runs of white space become one space, kept (not replaced); no leading dot or space, no trailing dot or space;
+  a stem that is a Windows device name (CON, PRN, AUX, NUL, COM1–9, LPT1–9) gets «_»; the whole name, extension
+  included, at most **150 bytes of UTF-8**, cut at a whole grapheme (Intl.Segmenter).
+- **J4.** Before capturing: `document.fonts.ready`; the certificate's own face must not be in error; every `<img>` on
+  the sheet loaded and decoded. Measured: the first capture and the second are pixel-identical in Chromium and in
+  Playwright's WebKit (A4 and 9:16, a photo on the sheet) — a second pass is not needed there. It is still made on WebKit
+  (Safari, every iOS browser), whose iOS build could not be measured — PROPOSED.
+- **J5.** «مشاركة» where `navigator.canShare({ files })` is true for the file of the format on screen — the 9:16 PNG,
+  and on A4 the PDF (PROPOSED) — handing over the J3-named file; hidden elsewhere (this Chromium has no Web Share).
+  The certificate's «مشاركة» used to export the bird's JSON file; that export stays on the profile and the pedigree —
+  PROPOSED. The bar puts its two or three buttons in one row — PROPOSED, the design chat's.
+- While a file is being made the bar's buttons are disabled in the ruled disabled pattern (`--line` fill, `--ink-2` ink —
+  contrast.py measures it; a 0.6 opacity first tried failed the 3.0:1 floor at 2.73:1) — PROPOSED.
+- **J6.** Every failure: «لم يكتمل «{what}». السبب: {reason}» (12 s), the reason one of five; the fancier closing the
+  share sheet is not a failure.
+
+**Found and fixed on the way (each measured):**
+- On SCREEN, with a long name at five generations, the subject's ring plate collapsed to 0 px (a flex item with
+  `overflow:hidden` has no minimum height) and `fitSheet()` saw nothing wrong — so the file would have lost the ring.
+  `.n1 > *{ flex-shrink:0 }`: the box overflows instead and the title is set smaller.
+- The 9:16 IMAGE depended on the screen: `fitSheet()` measured through the preview's scale, and text measured at
+  0.83 × rounds differently — the subject's title came out at 19.0 px from a 390 px screen and 27.2 px from a 1280 px
+  one. `fitSheet()` now takes the preview's transform off while it measures: the 9:16 files from 390 and 1280 px are
+  pixel-identical (measured, 4 sheets); the A4 ones were already.
+
+**Found, NOT changed — for a ruling:**
+- **A placeholder CAN be a certificate's subject**, contrary to the order's premise: its own profile (reached by URL,
+  and after saving its edit form) offers «شهادة النسب» (measured). Since H3 (`boxTitle()`, 7061f49, live) the subject's
+  title prints the placeholder's STORED name — «أب غير معروف» here, which is right only by chance: B2 says a placeholder
+  is printed by `placeholderName()` in the certificate's language (an English certificate would print the stored
+  Arabic). Before H3 it went through `birdLabelText()`, which did that. PROPOSED fix: `boxTitle()` returns
+  `placeholderName(b, 'text')` for a placeholder. The file's name already ignores the stored name.
+- Chromium's own print path (`page.pdf`) lays text out for print and can fit a long name differently from the screen:
+  against it the files differ by a mean of 5.6–24.2 grey levels (3.2–11.9 % of pixels off by >64), against the sheet
+  as laid out by 0.85–4.3 (0.44–2.35 %). No printed PDF has a word over another (pdftotext, 12 A4 prints).
+- Chromium on Linux replaces «:» and «?» in a download's name itself; the J3 check therefore reads the name the page
+  hands over as well as the name on disk.
+- Not measured here: iOS Safari and Android Chrome on real devices; whether Safari keeps the tap's permission to share
+  through the capture (~1 s) — a share it refuses says so (J6).
+
+**Proof.** Suite `tests/e2e/screens/cert_export.py` (12 checks); `certificate.py` keeps 57 checks, two of them rewritten
+for the new bar (the CTAs; «a download always answers», which also raises the toast ruling C is measured on).
+Mutants, each RED at its named check (`~/zajil-work/cert-export/mutants.sh`, log `ce-mutants.log`): M-j1-pdf, M-j1-png,
+M-j2-static, M-j3-unsafe, M-j4-ready, M-j5-always, M-j6-silent. Measured: `~/zajil-work/cert-export/measure_export.py`,
+log `ce-final.log`, files `~/zajil-shots/cert-export/`.
+
+**New strings — PROPOSED (the J6 sentence is the ruling's own):**
+
+| key | Arabic | English |
+|---|---|---|
+| `cert.download.pdf` | تنزيل PDF | Download PDF |
+| `cert.download.image` | تنزيل صورة | Download image |
+| `cert.export.failed` | لم يكتمل «{what}». السبب: {reason} | “{what}” did not complete. Reason: {reason} |
+| `cert.export.why.image` | تعذّر تحميل صورة على الشهادة | a photo on the certificate could not be loaded |
+| `cert.export.why.font` | لم يُحمَّل خط الشهادة | the certificate’s font did not load |
+| `cert.export.why.canvas` | لم يستطع الجهاز رسم ملف بهذا الحجم | this device could not draw a file this size |
+| `cert.export.why.share` | رفض الجهاز مشاركة الملف | the device refused to share the file |
+| `cert.export.why.other` | خطأ غير متوقع ({msg}) | an unexpected error ({msg}) |

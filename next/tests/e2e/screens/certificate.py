@@ -135,8 +135,11 @@ try:
         check('…and every control the spec draws is present: format, depth, language, three photo rows, the loft block',
               all(pg.locator(f'[data-testid={x}]').count() == 1 for x in
                   ['sec-format', 'sec-depth', 'sec-lang', 'sec-photos', 'sec-brand', 'row-bird', 'row-sire', 'row-dam', 'fields']))
-        check('…and the two CTAs, «مشاركة» and «طباعة»',
-              pg.locator('[data-testid=share]').inner_text().strip() == 'مشاركة'
+        # J1, J5 (RULED 2026-11-27): «تنزيل PDF» joins «طباعة»; «مشاركة» shares the certificate's own file, and is there
+        # only where the browser can share a file — this Chromium cannot (cert_export.py proves both sides)
+        check('…and the CTAs: «تنزيل PDF» and «طباعة» — «مشاركة» only where the browser can share a file, which this one cannot',
+              pg.locator('[data-testid=share]').count() == 0
+              and pg.locator('[data-testid=download]').inner_text().strip() == 'تنزيل PDF'
               and pg.locator('[data-testid=print]').inner_text().strip() == 'طباعة')
 
         # ── the sheet's numbers come from the engine ──
@@ -321,21 +324,21 @@ try:
               cta['bottom'] <= cta['vh'] + 1 and cta['top'] < cta['vh'], str(cta))
         check_clearance(pg, check, 'certificate')
         pg.set_viewport_size({'width': 430, 'height': 900}); pg.wait_for_timeout(300)
-        # LAYER DEFECT (raised in the 4D report): exportBirdWithAncestry with includeMedia
-        # reads every media row through blobToDataURL (db/io.js:237), and by now the sire's
-        # photo is metadata-only — the ordinary state after a sync, where the bytes stayed on
-        # the other device. readAsDataURL(undefined) throws, so the share rejects. What is
-        # asserted here is the UI's contract, which holds either way: a share ALWAYS answers.
-        layer = pg.evaluate("""async (id) => { const db = await window.__zajilDb;
-            try { await db.exportBirdWithAncestry(id, { includeRaces: true, includeMedia: true }); return 'ok'; }
-            catch (e) { return 'rejects: ' + e.message; } }""", target['id'])
-        pg.click('[data-testid=share]')
-        pg.wait_for_selector('[data-testid=toast]', timeout=8000)
-        said = pg.locator('[data-testid=toast]').last.inner_text()
-        check('a share always answers — the file, or the reason it could not be made',
-              ('تعذّر' in said) == layer.startswith('rejects'), f'layer {layer[:60]} · toast «{said}»')
+        # J1/J6 (RULED 2026-11-27): «تنزيل PDF» ALWAYS answers — the file, or what did not complete and why. (Until then
+        # this was the certificate's «مشاركة», which exported the bird's JSON file; that export is the profile's and the
+        # pedigree's, and the layer defect it met is photo_safety.py's.) With a photo on the sheet that cannot be read:
+        try:
+            with pg.expect_download(timeout=60000) as dl: pg.click('[data-testid=download]')
+            first = dl.value.suggested_filename
+        except Exception as e: first = 'NONE ' + str(e)[:60]
+        run(pg, """async (db, a) => { await db.addMedia(a.id, 'photo', 'body', 'broken.png', new Blob(['not an image'], { type: 'image/png' }), { main: true }); }""", {'id': target['id']})
+        pg.wait_for_timeout(900); pg.click('[data-testid=download]')
+        try: pg.wait_for_selector('[data-testid=toast]', timeout=30000); said = pg.locator('[data-testid=toast]').last.inner_text()
+        except Exception: said = ''
+        check('a download always answers — the file (a PDF named for the bird), or what did not complete and why',
+              first.endswith('.pdf') and said.startswith('لم يكتمل «تنزيل PDF». السبب:'), f'file «{first}» · notice «{said}»')
         check_toast_clear(pg, check, 'certificate')
-        wait_toasts_clear(pg)
+        wait_toasts_clear(pg, 16000)   # a failure notice stays 12 s (J6)
 
         # ── a bird that is not there ──
         gone = ctx.new_page()

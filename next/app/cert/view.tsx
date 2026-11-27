@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as db from '@/src/db.js';
 import { useZajilStore, selectBird, useMediaForBird } from '@/src/db/react';
@@ -7,7 +7,7 @@ import { t, fmtDate, fmtNum, fmtPercent, getLang, configure } from '@/src/i18n.e
 import { pedigreeGrid } from '@/src/engine/pedigree.js';
 import { todayISO } from '@/src/dates.js';
 import { inbreeding } from '@/src/engine/coi.js';
-import { Loading, toast, downloadJSON, downscaleImage, storedName, storePicked, primaryRing, birdLabelText, placeholderName, initDB } from '@/src/components';
+import { Loading, toast, downscaleImage, storedName, storePicked, primaryRing, birdLabelText, placeholderName, initDB } from '@/src/components';
 import s from './cert.module.css';
 
 // Certificate — design/approved/certificate-v1.html, wiring from js/views/cert.js.
@@ -243,24 +243,46 @@ function Panel(p: ScreenProps & { slots: SlotMap; urls: Record<string, string> }
     const m = await db.addMedia(loft.id, 'document', 'logo', storedName(file, out), out) as { id: string };
     await saveLoft({ logoMediaId: m.id });
   }
-  function share() {
-    // the app's one share — the profile's export (bird-detail.js:83). A PDF or a 9:16 image
-    // is what the spec's button implies and what the app cannot make yet; raised.
-    //
-    // The catch is not decoration. LAYER DEFECT, raised in the 4D report: with
-    // includeMedia, exportBirdWithAncestry reads every media row through
-    // blobToDataURL (db/io.js:237), and a row whose bytes are on ANOTHER device has no
-    // blob — which is the ordinary state after a sync (SYNC-DESIGN §7: metadata syncs,
-    // blobs do not). readAsDataURL(undefined) throws, so the whole share rejects. The fix
-    // belongs in js/db/io.js, outside next/; until then a share that cannot be made says
-    // so instead of doing nothing at all.
-    // RF-4 (RULED 2026-11-16): the share now carries what this device has and says how many photos it does not
-    let missing = 0;
-    db.exportBirdWithAncestry(bird.id, { includeRaces: true, includeMedia: true, onMissing: (n: number) => { missing = n; } }).then((payload: unknown) => {
-      downloadJSON(payload, `zajil-cert-${(primaryRing(bird) || bird.id.slice(0, 8)).replace(/[^\w-]+/g, '_')}.json`);
-      toast(t('toast.exported') + (missing ? ' ' + t('backup.mediaNotHere', { n: fmtNum(missing) }) : ''), { kind: 'success', timeout: missing ? 7000 : undefined });
-    }).catch(() => toast(t('err.exportFailed'), { kind: 'error' }));
+  // ── J1–J6 (RULED 2026-11-22, 2026-11-27): the certificate as a FILE — «تنزيل PDF» (A4), «تنزيل صورة» (9:16), and
+  // «مشاركة», which hands that same file to the device's share sheet where the browser can share files (J5). The capture
+  // and the PDF writer are ./export, imported here on demand — its own chunk, loaded only by this screen (J2).
+  //
+  // «مشاركة» USED TO export the bird's JSON file (the profile's share). That export stays on the profile and the pedigree;
+  // on the certificate the spec's «مشاركة» now shares the certificate itself — PROPOSED, see the report.
+  const [busy, setBusy] = useState(false);
+  const fmtKind = format === 'a4' ? 'pdf' : 'png';
+  // computed in render: this panel exists only on the client, after the records are loaded (never server-rendered)
+  const canShare = useMemo(() => {
+    try {
+      const f = new File([new Uint8Array([0])], `x.${fmtKind}`, { type: fmtKind === 'pdf' ? 'application/pdf' : 'image/png' });
+      return typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && typeof navigator.share === 'function' && navigator.canShare({ files: [f] });
+    } catch { return false; }
+  }, [fmtKind]);
+  async function makeFile(what: string, hand: (blob: Blob, name: string, ex: typeof import('./export')) => Promise<void> | void) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const sheet = document.querySelector<HTMLElement>('[data-testid=stage] [data-testid=sheet]');
+      if (!sheet) throw new Error('no sheet');
+      const ex = await import('./export');
+      const blob = fmtKind === 'pdf' ? await ex.sheetToPdf(sheet) : await ex.sheetToPng(sheet);
+      await hand(blob, ex.exportFileName(bird, fmtKind, primaryRing), ex);
+    } catch (e) {
+      // the fancier closing the share sheet is not a failure; anything else says what did not complete, and why (J6)
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      const why = (e as { why?: string }).why;
+      const reason = why && why !== 'other' ? t(`cert.export.why.${why}`) : t('cert.export.why.other', { msg: String((e as Error)?.message || e).slice(0, 80) });
+      toast(t('cert.export.failed', { what, reason }), { kind: 'error', timeout: 12000 });
+    } finally { setBusy(false); }
   }
+  const downloadLabel = t(format === 'a4' ? 'cert.download.pdf' : 'cert.download.image');
+  const downloadFile = () => makeFile(downloadLabel, (blob, name, ex) => ex.download(blob, name));
+  const shareFile = () => makeFile(t('act.share'), async (blob, name) => {
+    const file = new File([blob], name, { type: blob.type });
+    if (!navigator.canShare || !navigator.canShare({ files: [file] })) throw Object.assign(new Error('canShare'), { why: 'share' });
+    try { await navigator.share({ files: [file] }); }
+    catch (e) { if (e instanceof DOMException && e.name === 'AbortError') throw e; throw Object.assign(new Error(String((e as Error)?.message || e)), { why: 'share' }); }
+  });
 
   return (
     <aside className={s.panel} data-testid="panel">
@@ -358,7 +380,8 @@ function Panel(p: ScreenProps & { slots: SlotMap; urls: Record<string, string> }
       </div>
 
       <div className={s.cta} data-bottom-chrome="cert-cta">
-        <button type="button" className={`${s.btn} ${s['btn-outline']}`} onClick={share} data-testid="share">{t('act.share')}</button>
+        {canShare && <button type="button" className={`${s.btn} ${s['btn-outline']}`} onClick={shareFile} disabled={busy} data-testid="share">{t('act.share')}</button>}
+        <button type="button" className={`${s.btn} ${s['btn-outline']}`} onClick={downloadFile} disabled={busy} aria-busy={busy || undefined} data-testid="download" data-kind={fmtKind}>{downloadLabel}</button>
         <button type="button" className={`${s.btn} ${s['btn-primary']}`} onClick={() => window.print()} data-testid="print">{t('act.print')}</button>
       </div>
     </aside>
@@ -498,10 +521,21 @@ const rectsOf = (el: Element) => {
     .filter((x) => x.width > 0.5 && x.height > 0.5);
 };
 /** every line of text in `el` lies inside `box` (vertically with the 3 px a font's glyph box can stand past its line box) */
-const textInside = (el: Element, box: DOMRect) => rectsOf(el).every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 3 && r.bottom <= box.bottom + 3);
-const meets = (a: Element[], b: Element[]) => a.some((x) => rectsOf(x).some((r) => b.some((y) => rectsOf(y).some((q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1))));
+// J1 (2026-11-27, measured): the fit is measured at the sheet's OWN scale. On screen the preview draws the sheet scaled
+// to the panel, and text measured through that scale rounds differently — the 9:16 subject's title came out at 19 px on
+// a 390 px screen and 27 px on a 1280 px one, so the image depended on the screen. fitSheet() takes the preview's
+// transform off while it measures (nothing else moves: the sheet is positioned absolutely) and puts it back. `K` is the
+// scale it measures at — 1 — and the tolerances are written in it.
+let K = 1;
+const textInside = (el: Element, box: DOMRect) => rectsOf(el).every((r) => r.left >= box.left - 0.5 * K && r.right <= box.right + 0.5 * K && r.top >= box.top - 3 * K && r.bottom <= box.bottom + 3 * K);
+const meets = (a: Element[], b: Element[]) => a.some((x) => rectsOf(x).some((r) => b.some((y) => rectsOf(y).some((q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 * K && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1 * K))));
 function fitSheet(sheet: HTMLElement | null) {
   if (!sheet) return;
+  const transform = sheet.style.transform; sheet.style.transform = 'none';
+  try { fitAtScale(sheet); } finally { sheet.style.transform = transform; }
+}
+function fitAtScale(sheet: HTMLElement) {
+  K = sheet.offsetWidth ? sheet.getBoundingClientRect().width / sheet.offsetWidth : 1;
   sheet.querySelectorAll<HTMLElement>('[data-fit]').forEach((e) => { e.style.fontSize = ''; e.style.zoom = ''; e.removeAttribute('data-fit'); });
   sheet.querySelectorAll<HTMLElement>('[data-clip]').forEach((e) => e.removeAttribute('data-clip'));
   // each text's size as designed is read once; every step is a share of THAT size, never of a size already made smaller

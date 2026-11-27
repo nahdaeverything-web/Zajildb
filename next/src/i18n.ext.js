@@ -199,6 +199,15 @@ export const EXT = {
   'cert.pickPhoto':           { ar: 'اختيار صورة', en: 'Choose a photo' },
   'cert.pickHere':            { ar: 'اختيار هنا', en: 'Choose one here' },
   'cert.photoAway':           { ar: 'الصورة على جهاز آخر', en: 'Photo is on another device' },
+  // J1, J6 (RULED 2026-11-22, 2026-11-27): the certificate as a file. «لم يكتمل «{what}». السبب: {reason}» is the ruling's own; the rest PROPOSED.
+  'cert.download.pdf':        { ar: 'تنزيل PDF', en: 'Download PDF' },
+  'cert.download.image':      { ar: 'تنزيل صورة', en: 'Download image' },
+  'cert.export.failed':       { ar: 'لم يكتمل «{what}». السبب: {reason}', en: '“{what}” did not complete. Reason: {reason}' },
+  'cert.export.why.image':    { ar: 'تعذّر تحميل صورة على الشهادة', en: 'a photo on the certificate could not be loaded' },
+  'cert.export.why.font':     { ar: 'لم يُحمَّل خط الشهادة', en: 'the certificate’s font did not load' },
+  'cert.export.why.canvas':   { ar: 'لم يستطع الجهاز رسم ملف بهذا الحجم', en: 'this device could not draw a file this size' },
+  'cert.export.why.share':    { ar: 'رفض الجهاز مشاركة الملف', en: 'the device refused to share the file' },
+  'cert.export.why.other':    { ar: 'خطأ غير متوقع ({msg})', en: 'an unexpected error ({msg})' },
   // G1 (RULED 2026-11-25): a placeholder parent's slot takes no photo, and says why and the way out. PROPOSED wording.
   'cert.placeholderPhoto':    { ar: 'لإضافة صورة، أعطِ هذا الطائر اسمًا أو رقم حلقة أولًا', en: 'To add a photo, give this bird a name or a ring number first' },
   'cert.preview':             { ar: 'المعاينة', en: 'Preview' },

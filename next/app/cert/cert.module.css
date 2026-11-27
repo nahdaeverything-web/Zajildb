@@ -113,6 +113,11 @@
   .fields input:focus{ box-shadow:inset 0 -3px 0 var(--brand); }
   .fields .logo-row{ justify-content:space-between; }
   .cta{ position:sticky; bottom:0; padding:14px 20px 20px; background:var(--page); border-top:1px solid var(--line); display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  /* J1, J5 (RULED 2026-11-27): «تنزيل…» joins the bar, and «مشاركة» where the device can share a file — the bar's cells
+     share one row whatever their number. PROPOSED, the design chat's. */
+  .cta{ grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); }
+  /* while a file is being made: the ruled disabled pattern (--line fill, --ink-2 ink), not a dimmed button */
+  .btn:disabled, .btn:disabled:hover{ cursor:progress; background:var(--line); color:var(--ink-2); border-color:var(--line); box-shadow:none; }
   .btn{ border-radius:var(--r-btn); font-weight:800; cursor:pointer; min-height:56px; font-size:17px; display:flex; align-items:center; justify-content:center; gap:10px; }
   .btn svg{ width:22px; height:22px; stroke:currentColor; stroke-width:2.4; fill:none; stroke-linecap:round; stroke-linejoin:round; }
   .btn-outline{ border:2px solid var(--ink); background:transparent; color:var(--ink); }
@@ -183,6 +188,10 @@
 
   /* subject */
   .n1{ border:2px solid var(--ink); border-radius:var(--r); padding:18px; }
+  /* J1 (2026-11-27, measured): nothing inside the subject's box may be squeezed to make it fit — the ring plate
+     (overflow:hidden, so a flex item with no minimum height) collapsed to 0 px on screen with a long name at five
+     generations, and fitSheet() saw nothing wrong. Now the box overflows instead, and fitSheet() sets its title smaller. */
+  .n1 > *{ flex-shrink:0; }
   .n1 .big{ font-size:44px; font-weight:900; line-height:1.05; }
   .n1 .plate{ margin-top:10px; align-self:flex-start; }
   .n1 .facts{ display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin-top:16px; padding-top:14px; border-top:1px solid var(--line); }
