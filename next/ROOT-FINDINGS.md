@@ -5690,3 +5690,41 @@ at each; fit inside the commit under load — old call 24 of 1,041, the helper 0
 under load (`~/zajil-gate-logs/hunt/C/tally.log`).
 Not changed: the other suites still await evaluations with `page.evaluate`. They are exposed to the same race wherever
 a collection happens to fall; none has failed this way.
+
+## 2026-11-29 — deploy record: the certificate as a file, J1–J6; K1–K3; TF-15 (`gh-pages 50f9951`)
+
+**Ruled before the deploy (2026-11-29).** `555d904` accepted with every listed proposal; `44abe0b` accepted (K1, K2 with
+its three proposals, K3 with the suite-only fix, `cert.noPlaceholder` as a draft); `d4cf9af` accepted with its three
+proposals. TF-15 is closed as a fault of the debugger channel with no user impact. The sections above that read
+«BUILT, NOT DEPLOYED» or «(commit N on `feat/cert-export`)» are deployed by this record; their text is left as written.
+
+Live: `gh-pages 50f9951`, built from `feat/react-port d4cf9af`. `feat/react-port` was fast-forwarded from `993af6b` to
+the local branch `feat/cert-export` (`555d904` J1–J6; `44abe0b` K1–K3; `d4cf9af` TF-15, suites only) and pushed;
+`feat/cert-export` was not. **Rollback target: `59a889e`** (the certificate on paper; then `2c201b9`). Rollback is
+`git -C ~/zajil-work/deploy/ghp-cert-export-2026-11-29 push -f origin 59a889e:gh-pages`.
+Mirror `main` = `1a6e98e` (`git subtree split --prefix=next d4cf9af`, fast-forward from `6b6043c`).
+
+| step | result | log (`~/zajil-gate-logs/`) |
+|---|---|---|
+| gate-77 on `d4cf9af`'s tree, recorder on | 2899 passed, 0 failed across 49 steps | `gate-77-tf15.out` |
+| remote heads before | `feat/react-port 993af6b`, `gh-pages 59a889e`, mirror `main 6b6043c` | `deploy17-00-before.log` |
+| no stored field added | no file under `src/db*` changed since `e3432c8`; the same actions on both builds, and on this one both file exports and a placeholder's certificate address, store identical key sets in every store | `deploy17-02-shapes.log` |
+| stage for `/zajilv2/`, inject, verify, scan | 160 files, CLEAN | `deploy17-01`, `deploy17-02` |
+| rehearsal on the local Pages stand-in | 44 passed, 0 failed | `deploy17-04` |
+| rehearsal of the export on the staged production build | the export chunk is in the served worker's precache list; with the network off «تنزيل PDF» wrote `JOR-2027-898-ابتسام.pdf`, 1 page, 297 × 210 mm; the net empty | `deploy17-04b` |
+| the deploy commit | `50f9951`, one commit, authored as the previous deploy commit was | `deploy17-run.log` |
+| live bytes | 159 files fetched and compared by sha256, 0 differ | `deploy17-05` |
+| live verification, the net armed | 44 passed, 0 failed; nothing reached the real project | `deploy17-06` |
+| remote heads after | `feat/react-port d4cf9af`, `gh-pages 50f9951`, mirror `main 1a6e98e` | `deploy17-08-after.log` |
+
+The export rehearsal was first run once by hand against a staged copy, with nothing pushed, because the script had
+never run (`deploy17-dry-04b.log`: CLEAN); the deploy then staged again and ran it as its step 4b.
+
+**Open, recorded (TF-15).** (1) In the app a collection one microtask after the store's listeners run also loses an
+awaited evaluation, 10 of 10; a bare page does not show that instant. Not explained. (2) Gates lost the suite 2 times
+in 6 before the fix; 141 runs outside a gate lost none. No gate-specific cause was found; the mechanism is chance.
+**Backlog, ruled not now:** move the remaining suites to `tests/e2e/_call.py`; run the `fonts.ready` fit from a frame
+callback (`app/cert/view.tsx:617`).
+
+Done means accepted on Samir's two real devices: «تنزيل PDF» and «تنزيل صورة» there, and «مشاركة» where the device
+offers it, are not yet confirmed.
