@@ -329,7 +329,8 @@ export default function BirdView() {
           </div>
           <div className={s['hero-actions']}>
             <Link href={`/bird/edit?id=${id}`} className={`${s.btn} ${s['btn-outline']}`} data-testid="hero-edit">{t('act.edit')}</Link>
-            <Link href={`/cert?id=${id}`} className={`${s.btn} ${s['btn-primary']}`} data-testid="hero-cert">{t('act.certificate')}</Link>
+            {/* K2 (RULED 2026-11-29): a placeholder's profile does not offer the certificate */}
+            {!ph && <Link href={`/cert?id=${id}`} className={`${s.btn} ${s['btn-primary']}`} data-testid="hero-cert">{t('act.certificate')}</Link>}
           </div>
         </header>
       </div></div>
@@ -560,7 +561,7 @@ export default function BirdView() {
         </section>
       </div>
 
-      <div className={s['cta-wrap']} data-bottom-chrome="cta"><Link href={`/cert?id=${id}`} className={s.cta} data-testid="cta-cert">{t('act.certificate')}</Link></div>
+      {!ph && <div className={s['cta-wrap']} data-bottom-chrome="cta"><Link href={`/cert?id=${id}`} className={s.cta} data-testid="cta-cert">{t('act.certificate')}</Link></div>}
     </section>
   );
 }

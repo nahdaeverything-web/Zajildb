@@ -150,8 +150,11 @@ try:
         sheet = [' '.join(x.split()) for x in pg.locator('[data-testid=sheet-node]').all_text_contents()][:2]
         who = [text(pg, '[data-testid=who-sire]'), text(pg, '[data-testid=who-dam]')]
         check('[B2 · boxes] the certificate\'s two parent boxes and its two photo rows stay «غير معروف»', sheet == [BOX, BOX] and who == [BOX, BOX], (sheet, who))
-        go(f"cert/?id={ids['ps']}", '[data-testid=sheet-node]')
-        check('[B2 · its own certificate · M-b2-label fails here] the certificate of the father\'s record is headed «أب غير معروف»', text(pg, '[data-testid=crumb]') == SIRE, text(pg, '[data-testid=crumb]'))
+        # K2 (RULED 2026-11-29): the father's record has no certificate of its own any more — its address shows a message,
+        # and the message names him as B2 says (until then this read the certificate's crumb)
+        go(f"cert/?id={ids['ps']}", '[data-testid=cert-none]')
+        check('[B2 · K2 · its own certificate address · M-k1-stored fails here] the address of the father\'s own certificate shows no sheet, and names him «أب غير معروف»',
+              text(pg, '[data-testid=cert-none-who]') == SIRE and pg.locator('[data-testid=sheet]').count() == 0, text(pg, '[data-testid=cert-none-who]'))
         go(f"pedigree/?id={ids['chick']}", '[data-testid=breakdown-row]')
         common = sorted(texts(pg, '[data-testid=breakdown-row] td:first-child'))
         check('[B2 · the COI breakdown table · M-b2-biglabel fails here] the offspring of نجم × سحابة: the two common ancestors are listed as «أب غير معروف» and «أم غير معروفة»', common == sorted([SIRE, DAM]), common)

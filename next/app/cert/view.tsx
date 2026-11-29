@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import * as db from '@/src/db.js';
 import { useZajilStore, selectBird, useMediaForBird } from '@/src/db/react';
 import { t, fmtDate, fmtNum, fmtPercent, getLang, configure } from '@/src/i18n.ext.js';
@@ -102,6 +103,19 @@ export default function CertView() {
 
   useEffect(() => { if (booted && id && !bird) router.replace('/birds'); }, [booted, id, bird, router]);
   if (!booted || !bird) return <section className={s.screen}><Loading /></section>;
+  // K2 (RULED 2026-11-29): there is no certificate for an unknown parent — a plain message and the way back
+  if (db.isPlaceholder(bird)) {
+    return (
+      <section className={s.screen} data-testid="cert-none">
+        <div className={s.none}>
+          {/* named by boxTitle(), the one function that titles a bird on the certificate (K1) */}
+          <h1 data-testid="cert-none-who"><bdi>{boxTitle(bird).title}</bdi></h1>
+          <p data-testid="cert-none-text">{t('cert.noPlaceholder')}</p>
+          <Link href={`/bird?id=${bird.id}`} className={s.pick} data-testid="cert-none-back">{t('act.back')}</Link>
+        </div>
+      </section>
+    );
+  }
 
   const lang = langPick || getLang();
 
@@ -487,6 +501,9 @@ function Zoom(p: ScreenProps & { grid: Slot[][]; slots: SlotMap; urls: Record<st
  * there only when the title is a name. A placeholder parent is printed by placeholderName() and never reaches this.
  */
 function boxTitle(b: Bird): { title: string; ring: string } {
+  // K1 (RULED 2026-11-29): a placeholder is printed by placeholderName(), in the certificate's language — never by the
+  // name stored on it (B2). H3 had let the stored name through here.
+  if (db.isPlaceholder(b)) return { title: placeholderName(b, 'text'), ring: '' };
   const ring = primaryRing(b); const name = (b.name || '').trim();
   return name ? { title: name, ring } : { title: ring || b.id.slice(0, 8), ring: '' };
 }

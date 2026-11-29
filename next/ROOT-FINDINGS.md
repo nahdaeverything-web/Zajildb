@@ -5618,3 +5618,29 @@ log `ce-final.log`, files `~/zajil-shots/cert-export/`.
 | `cert.export.why.canvas` | لم يستطع الجهاز رسم ملف بهذا الحجم | this device could not draw a file this size |
 | `cert.export.why.share` | رفض الجهاز مشاركة الملف | the device refused to share the file |
 | `cert.export.why.other` | خطأ غير متوقع ({msg}) | an unexpected error ({msg}) |
+
+### 2026-11-29 — K1–K3 (commit 2 on `feat/cert-export`)
+
+RULED 2026-11-29: `555d904` accepted with every listed proposal and the two fixes on the way.
+
+**K1.** `boxTitle()` returns `placeholderName(b, 'text')` for a placeholder — the bug H3 introduced (the stored name
+printed as the subject's title).
+**K2.** A placeholder's profile, and its pedigree screen (PROPOSED: the order names the profile), do not offer the
+certificate; `/cert/?id=<placeholder>` shows the bird titled by `boxTitle()` (PROPOSED), «لا توجد شهادة نسب لوالد غير
+معروف.» / "There is no certificate for an unknown parent." (`cert.noPlaceholder`, PROPOSED) and «رجوع» to its profile.
+Mutants M-k1-stored, M-k2-offer.
+
+**K3 — TF-14: `example_remove.py` read «the last notice», and two notices race.** Twenty runs on this tree: 18 passed,
+2 failed (runs 3 and 4) at the check that failed in gate-69, with the same output:
+`✗ [shape · invariant] a removal that cannot proceed SAYS SO … ('تمت المزامنة. وُجدت 44 حلقة مكررة — راجعها.', 78, 0, [])`.
+Cause, measured (`~/zajil-work/cert-export/k3_probe.py`, three runs): the suite's device syncs by itself; the notice of
+that sync and the removal's failure notice reach the screen 16, 120 and 483 ms apart, in EITHER order, and the check
+read only the last one. The failure notice was on screen every time, and nothing had changed (78 birds, 0 tombstones)
+— the product did what the invariant says. Nothing in gate-69's or gate-70's tree explains it: the suite and the code
+it exercises were the same in both, and gates 60–68 and 70 passed by the order the race happened to take. Fixed in the
+suite: the failure notice is looked for among every notice on screen; what is asserted of it is unchanged.
+Proof of the fix: 20 more runs, 20 passed — 6 of them with the sync notice LAST on screen, the order that used to fail
+(`k3b-tally.log`).
+One existing check changed with K2, deliberately: `placeholder_rulings.py` «[B2 · its own certificate]» read the crumb
+of a placeholder's own certificate; that certificate no longer exists, so it now reads the name on the message
+(gate-71 failed at it: 54/55).

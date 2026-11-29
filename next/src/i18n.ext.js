@@ -200,6 +200,8 @@ export const EXT = {
   'cert.pickHere':            { ar: 'اختيار هنا', en: 'Choose one here' },
   'cert.photoAway':           { ar: 'الصورة على جهاز آخر', en: 'Photo is on another device' },
   // J1, J6 (RULED 2026-11-22, 2026-11-27): the certificate as a file. «لم يكتمل «{what}». السبب: {reason}» is the ruling's own; the rest PROPOSED.
+  // K2 (RULED 2026-11-29): a placeholder parent has no certificate. PROPOSED wording.
+  'cert.noPlaceholder':       { ar: 'لا توجد شهادة نسب لوالد غير معروف.', en: 'There is no certificate for an unknown parent.' },
   'cert.download.pdf':        { ar: 'تنزيل PDF', en: 'Download PDF' },
   'cert.download.image':      { ar: 'تنزيل صورة', en: 'Download image' },
   'cert.export.failed':       { ar: 'لم يكتمل «{what}». السبب: {reason}', en: '“{what}” did not complete. Reason: {reason}' },

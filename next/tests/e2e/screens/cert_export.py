@@ -149,14 +149,41 @@ try:
         # ══ J3 — the names, as Chromium wrote them to disk ══
         print('J3 — «<ring>-<name>.<ext>», read back from the files on disk')
         got = {}
-        for k, fmt in (('named', 'a4'), ('named', 'story'), ('noname', 'story'), ('spaced', 'a4'), ('noring', 'a4'), ('neither', 'a4'), ('ph', 'a4')):
+        for k, fmt in (('named', 'a4'), ('named', 'story'), ('noname', 'story'), ('spaced', 'a4'), ('noring', 'a4'), ('neither', 'a4')):
             open_cert(pg, nm[k], fmt); path, notes = to_disk(pg, os.path.join(TMP, f'j3-{k}-{fmt}'))
             got[(k, fmt)] = os.path.basename(path) if path else f'NONE {notes}'
         for k, v in got.items(): print(f'    {k[0]:8s} {k[1]:5s} → «{v}» ({len(v.encode())} bytes)')
         want = {('named', 'a4'): 'JOR-2027-898-ابتسام.pdf', ('named', 'story'): 'JOR-2027-898-ابتسام.png', ('noname', 'story'): 'JOR-2027-899.png',
-                ('spaced', 'a4'): 'JOR-2027-900-نجمة الصحراء_ الأولى_.pdf', ('noring', 'a4'): 'وردة.pdf', ('neither', 'a4'): nm['neither'][:8] + '.pdf', ('ph', 'a4'): nm['ph'][:8] + '.pdf'}
-        check('[J3] the files on disk are named «JOR-2027-898-ابتسام.pdf», «JOR-2027-898-ابتسام.png», «JOR-2027-899.png», «JOR-2027-900-نجمة الصحراء_ الأولى_.pdf» (the space kept, «:» and «?» replaced), «وردة.pdf», and the id\'s first 8 characters with neither — a placeholder\'s stored name names nothing',
+                ('spaced', 'a4'): 'JOR-2027-900-نجمة الصحراء_ الأولى_.pdf', ('noring', 'a4'): 'وردة.pdf', ('neither', 'a4'): nm['neither'][:8] + '.pdf'}
+        check('[J3] the files on disk are named «JOR-2027-898-ابتسام.pdf», «JOR-2027-898-ابتسام.png», «JOR-2027-899.png», «JOR-2027-900-نجمة الصحراء_ الأولى_.pdf» (the space kept, «:» and «?» replaced), «وردة.pdf», and the id\'s first 8 characters with neither',
               got == want, {k: (got[k], want[k]) for k in want if got.get(k) != want[k]})
+
+        # ══ K1, K2 (RULED 2026-11-29) — a placeholder and the certificate ══
+        print('K1/K2 — a placeholder is never a certificate\'s subject, and is printed in the certificate\'s language')
+        k = run(pg, """async (db) => { const R = window.__zajilEngine.rings.parseRing; const ph = (await db.saveBird(db.newBird({ name: 'أب غير معروف', sex: 'cock', placeholder: true }), { allowWarnings: true })).id;
+            const kid = (await db.saveBird(db.newBird({ name: 'ابن', sex: 'cock', sireId: ph, rings: [R('JOR-2027-901')] }), { allowWarnings: true })).id; return { ph, kid }; }""")
+        pg.goto(f"{ROOT}bird/?id={k['ph']}", wait_until='load'); pg.wait_for_selector('[data-testid=hero-edit]', timeout=15000); pg.wait_for_timeout(500)
+        offered = pg.locator('[data-testid=hero-cert], [data-testid=cta-cert]').count()
+        pg.goto(f"{ROOT}bird/?id={k['kid']}", wait_until='load'); pg.wait_for_selector('[data-testid=hero-edit]', timeout=15000); pg.wait_for_timeout(500)
+        offered_kid = pg.locator('[data-testid=hero-cert], [data-testid=cta-cert]').count()
+        pg.goto(f"{ROOT}cert/?id={k['ph']}", wait_until='load')
+        try: pg.wait_for_selector('[data-testid=cert-none], [data-testid=sheet]', timeout=15000)
+        except Exception: pass
+        pg.wait_for_timeout(400)
+        NONE = "() => ({ who: (document.querySelector('[data-testid=cert-none-who]') || {}).innerText || null, text: (document.querySelector('[data-testid=cert-none-text]') || {}).innerText || null, back: (document.querySelector('[data-testid=cert-none-back]') || { getAttribute() { return null; } }).getAttribute('href'), sheet: document.querySelectorAll('[data-testid=sheet]').length, download: document.querySelectorAll('[data-testid=download]').length })"
+        none = pg.evaluate(NONE)
+        print(f'    the placeholder\'s profile offers the certificate: {offered} control(s) (its child\'s: {offered_kid}) · /cert/?id=<placeholder>: {none}')
+        check('[K2 · M-k2-offer fails here] a placeholder\'s profile does not offer the certificate (an ordinary bird\'s does), and /cert/?id=<placeholder> shows «لا توجد شهادة نسب لوالد غير معروف.» with a link back to its profile — no sheet, no download',
+              offered == 0 and offered_kid >= 1 and none['text'] == 'لا توجد شهادة نسب لوالد غير معروف.' and ('id=' + k['ph']) in (none['back'] or '') and '/bird' in (none['back'] or '') and none['sheet'] == 0 and none['download'] == 0, (offered, offered_kid, none))
+        # K1: boxTitle() titles the bird there. Its stored name is the Arabic the app wrote that day; the app is put in English.
+        run(pg, "async (db) => { await db.setSetting('lang', 'en'); }"); pg.goto(f"{ROOT}cert/?id={k['ph']}", wait_until='load')
+        try: pg.wait_for_selector('[data-testid=cert-none]', timeout=15000)
+        except Exception: pass
+        pg.wait_for_timeout(400); en = pg.evaluate(NONE)
+        run(pg, "async (db) => { await db.setSetting('lang', 'ar'); }")
+        print(f'    the same address with the app in English: {en}')
+        check('[K1 · M-k1-stored fails here] the placeholder is titled by its role in the language of the screen — «أب غير معروف» in Arabic, "Unknown sire" in English — never by the name stored on it',
+              none['who'] == 'أب غير معروف' and en['who'] == 'Unknown sire' and en['text'] == 'There is no certificate for an unknown parent.', (none, en))
 
         # ══ J6 — a failure says so ══
         print('J6 — a capture that cannot be made says what did not complete, and why')

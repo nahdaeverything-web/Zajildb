@@ -127,7 +127,7 @@ export default function PedigreeView() {
         <div className={s.actions}>
           <button type="button" className={`${s.btn} ${s['btn-outline']}`} onClick={() => window.print()}>{t('act.print')}</button>
           <button type="button" className={`${s.btn} ${s['btn-outline']}`} onClick={share}>{t('act.share')}</button>
-          <Link href={`/cert?id=${id}`} className={`${s.btn} ${s['btn-primary']}`} data-testid="hero-cert">{t('act.certificate')}</Link>
+          {!db.isPlaceholder(bird) && <Link href={`/cert?id=${id}`} className={`${s.btn} ${s['btn-primary']}`} data-testid="hero-cert">{t('act.certificate')}</Link>}
         </div>
       </div></div>
       <SyncRow />
@@ -191,7 +191,7 @@ export default function PedigreeView() {
           </div>
         </div>
       </div>
-      <div className={s.cta} data-bottom-chrome="cta"><Link href={`/cert?id=${id}`} data-testid="cta-cert">{t('act.certificate')}</Link></div>
+      {!db.isPlaceholder(bird) && <div className={s.cta} data-bottom-chrome="cta"><Link href={`/cert?id=${id}`} data-testid="cta-cert">{t('act.certificate')}</Link></div>}
     </section>
   );
 }

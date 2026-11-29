@@ -368,3 +368,8 @@
   .zoom-btn{ display:inline-flex; }
   .cta{ position:fixed; bottom:0; inset-inline:0; z-index:15; }
 }
+/* K2 (RULED 2026-11-29): the message a placeholder's certificate address shows. PROPOSED look. */
+.none{ margin:auto; padding:48px 20px; display:flex; flex-direction:column; align-items:center; gap:16px; text-align:center; }
+.none h1{ font-size:22px; font-weight:900; line-height:1.2; }
+.none p{ font-size:16px; font-weight:700; color:var(--ink); max-width:32ch; text-wrap:pretty; }
+.none a{ display:inline-flex; align-items:center; text-decoration:none; min-height:44px; }

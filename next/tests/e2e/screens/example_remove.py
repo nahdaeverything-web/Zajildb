@@ -216,7 +216,12 @@ try:
         # THE INVARIANT first: a failure that blocks (an ERROR, not a warning) must reach the fancier as a toast, and change nothing
         run(ds, """async (db) => { const p = await db.examplePresence(); for (const id of p.keep) { const k = db.state.birds.get(id); const sire = k.sireId && db.state.birds.get(k.sireId); if (sire) { await db.idbPut('birds', { ...sire, sex: 'hen' }); sire.sex = 'hen'; return; } } }""")   # a kept ancestor's sire recorded as a hen → val.sireIsHen, an error
         tools(ds, ROOT); open_row(ds, 'example-remove'); ds.click('[data-testid=example-remove]'); ds.wait_for_selector('[data-testid=dialog]', timeout=8000); ds.click('[data-testid=dialog-confirm]'); ds.wait_for_timeout(4000)
-        ftoast = ds.locator('[data-testid=toast]').last.inner_text().replace('\n', ' ') if ds.locator('[data-testid=toast]').count() else ''
+        # TF-14 (2026-11-29): the failure notice is read among EVERY notice on screen, not as «the last one». This device
+        # syncs by itself, and the notice of that sync («تمت المزامنة. وُجدت 44 حلقة مكررة…») lands within ~15–500 ms of the
+        # failure notice, in either order (measured) — read as «the last», the check failed 2 runs in 20 and gate-69.
+        shown = [x.replace('\n', ' ') for x in ds.locator('[data-testid=toast]').all_inner_texts()]
+        print(f'    notices on screen, in order: {[x[:44] for x in shown]}')
+        ftoast = next((x for x in shown if 'لم تُزل البيانات التجريبية' in x), shown[-1] if shown else '')
         s1 = run(ds, STATE)
         check('[shape · invariant] a removal that cannot proceed SAYS SO — a toast naming the reason, nothing changed', 'لم تُزل البيانات التجريبية' in ftoast and 'لم يتغيّر شيء' in ftoast and 'الأب' in ftoast and s1['birds'] == 78 and s1['tombstones'] == 0 and not ds.errs, (ftoast[:160], s1['birds'], s1['tombstones'], ds.errs[:1]))
         check('[shape · invariant] …and the row is still there with its count', row_present(ds, ROOT) == 1 and digits(ds.locator('[data-row=example-remove] [data-testid=row-value]').inner_text()).strip() == '76')
