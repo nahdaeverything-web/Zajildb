@@ -16,6 +16,7 @@ import os
 import sys
 
 from playwright.sync_api import sync_playwright
+from _call import call                       # noqa: E402  TF-15
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'sync'))
@@ -38,7 +39,7 @@ PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 
 
 def run(pg, fn, arg=None):
-    return pg.evaluate("async (a) => { const db = await window.__zajilDb; return (%s)(db, a); }" % fn, arg)
+    return call(pg, "async (a) => { const db = await window.__zajilDb; return (%s)(db, a); }" % fn, arg)   # TF-15: started, waited for on the page, read — see _call.py
 
 
 def shots(pg, name, widths=(430, 900, 1400)):

@@ -30,6 +30,7 @@ their width, a one-page PDF. Names are invented words. A check that names a muta
 import os as _o, sys as _s; _h = _o.path.dirname(_o.path.abspath(__file__)); _s.path.insert(0, next(d for d in (_h, _o.path.join(_h, '..'), _o.path.join(_h, '..', 'e2e')) if _o.path.isfile(_o.path.join(d, '_pageerr.py')))); from _pageerr import perr
 import json, os, re, struct, sys, zlib
 from playwright.sync_api import sync_playwright
+from _call import call                       # noqa: E402  TF-15
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'sync'))
 from _serve import serve                      # noqa: E402
@@ -42,7 +43,7 @@ def check(n, ok, d=''):
     global passed, failed
     passed += bool(ok); failed += (not ok); print(f"  {'✓' if ok else '✗'} {n}{('  ' + str(d)[:520]) if not ok and d != '' else ''}")
 def digits(s_): return re.sub(r'[٠-٩]', lambda m: str('٠١٢٣٤٥٦٧٨٩'.index(m.group())), s_ or '')
-def run(pg, js, *a): return pg.evaluate(f"async (a) => {{ const db = await window.__zajilDb; return ({js})(db, ...a); }}", list(a))
+def run(pg, js, *a): return call(pg, f"async (a) => {{ const db = await window.__zajilDb; return ({js})(db, ...a); }}", list(a))   # TF-15: started, waited for on the page, read — see _call.py
 def typo(pg): return [(x['why'], x['face'], x['text']) for x in pg.evaluate(SCAN)]
 
 # ── files, made here ──

@@ -5644,3 +5644,49 @@ Proof of the fix: 20 more runs, 20 passed — 6 of them with the sync notice LAS
 One existing check changed with K2, deliberately: `placeholder_rulings.py` «[B2 · its own certificate]» read the crumb
 of a placeholder's own certificate; that certificate no longer exists, so it now reads the name on the message
 (gate-71 failed at it: 54/55).
+
+### 2026-11-29 (later) — TF-15: «Execution context was destroyed» was the browser collecting a promise the driver awaited (commit 3 on `feat/cert-export`)
+
+**What happened.** Gates 72 and 73 lost `screens/photos_manage.py` at second 53 with `Page.evaluate: Execution context
+was destroyed, most likely because of a navigation.` Gates 71, 74, 75 passed it on the same code; 61 standalone runs
+and 60 runs under load passed. It was never caught inside the suite with a traceback; it was reproduced in probes.
+
+**The page did not navigate (measured).** In every probe loss the document was the same before and after, and the
+browser's answer to the driver's call, in the protocol record, was `{"code":-32000,"message":"Promise was collected"}`.
+Playwright 1.58.0 reports any protocol error of an evaluation that is not a JavaScript error as «Execution context
+was destroyed…» (read from `server/chromium/crExecutionContext.js:109`).
+
+**The mechanism (measured; the last clause inferred).** A promise returned to `Runtime.evaluate`/`callFunctionOn` with
+`awaitPromise` is lost if a garbage collection falls in the ONE microtask between that promise's fulfilment and the
+inspector's own reaction to it: a major collection forced there loses 10 of 10, one microtask earlier or later 0 of 10
+— on a bare page with no app, over raw CDP with no driver wrapper (`~/zajil-work/navhook/gcraw.py`, Chromium
+145.0.7632.6). Inferred from that and from the message: the inspector holds the awaited promise weakly, and once it is
+fulfilled and its reaction is queued nothing else refers to it. In the app a second instant, one microtask after the
+store's listeners run, also loses 10 of 10; that one is NOT explained.
+The certificate's part is garbage, not layout: a store change renders, and the text fit that follows makes enough
+garbage for a collection to fall there. Lost store-changing evaluations on the certificate, the suites' old call:
+fit as committed 9 of 2,467 and 1 of 1,473; no fit from `fonts.ready` 0 of 4,088; no fit 0 of 4,588; fit inside the
+commit 26 of 1,421, 25 of 737, 24 of 1,041. With the fit inside the commit replaced: layout reads only 0 of 3,056;
+layout writes only 0 of 6,301; 8 ms of time 0 of 1,978; plain JavaScript garbage and no layout 51 of 792.
+
+**No app promise is affected (measured).** From inside the page, with no driver call pending, on the worst arrangement
+(fit inside the commit) under 8 CPU hogs, 500 rounds each: `db.saveBird`, `db.setMainPhoto`, `db.addMedia(main)`,
+«تغيير» through the screen, the loft logo, a loft field saved on blur, «تنزيل PDF», «تنزيل صورة», «مشاركة» (stubbed
+share sheet), a failing export (its notice), `db.syncNow()`, and the sync a change arms by itself — 6,000 rounds,
+6,000 settled, 6,000 effects seen, 0 controls stuck; a never-settling control counted 20 of 20 pending. Again with a
+major collection forced at every fit and 1, 2 and 3 microtasks after every store change (22,280 collections): 1,200
+rounds, 1,200 settled. The thing lost is the debugger's handle on a promise; a browser with no debugger attached has
+none (`~/zajil-work/navhook/app_promises.py`).
+
+**The fix, in the suites only.** `tests/e2e/_call.py`: a promise-returning call is STARTED by a synchronous evaluation,
+WAITED FOR on the page (`window[key]` set when it settles; the driver's wait re-asks the page if its own question is
+lost, the call is never made twice), then READ by a synchronous evaluation. No sleep, no retry of the call. The `run`
+helper of `photos_manage.py`, `certificate.py`, `cert_export.py`, `cert_print.py`, `placeholder_rulings.py` and
+`placeholders.py` goes through it — every suite that awaits a store-changing evaluation on the certificate (recorded:
+9 call sites in 5 suites; `photos_manage.py` has exactly one, line 344 before this change, the G1 fixture at second
+~52.7), and `cert_print.py`, whose helper was the same line.
+Proof: a major collection forced at the losing instants — old call 20 of 20 lost at each of four, the helper 0 of 20
+at each; fit inside the commit under load — old call 24 of 1,041, the helper 0 of 1,254; `photos_manage.py` 20 of 20
+under load (`~/zajil-gate-logs/hunt/C/tally.log`).
+Not changed: the other suites still await evaluations with `page.evaluate`. They are exposed to the same race wherever
+a collection happens to fall; none has failed this way.

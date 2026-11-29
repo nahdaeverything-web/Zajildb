@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image
 from pypdf import PdfReader
 from playwright.sync_api import sync_playwright
+from _call import call                       # noqa: E402  TF-15
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'sync'))
 from _serve import serve, OUT                 # noqa: E402
@@ -41,7 +42,7 @@ passed = failed = 0
 def check(n, ok, d=''):
     global passed, failed
     passed += bool(ok); failed += (not ok); print(f"  {'✓' if ok else '✗'} {n}{('  ' + str(d)[:600]) if not ok and d != '' else ''}")
-def run(pg, js, *a): return pg.evaluate(f"async (a) => {{ const db = await window.__zajilDb; return ({js})(db, ...a); }}", list(a))
+def run(pg, js, *a): return call(pg, f"async (a) => {{ const db = await window.__zajilDb; return ({js})(db, ...a); }}", list(a))   # TF-15: started, waited for on the page, read — see _call.py
 MM = 96 / 25.4
 _src = open(os.path.join(HERE, 'cert_print.py'), encoding='utf-8').read()
 LONGEST = eval(re.search(r'^LONGEST = (""".*?""")', _src, re.S | re.M).group(1))

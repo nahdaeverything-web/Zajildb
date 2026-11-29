@@ -24,6 +24,7 @@ from the layout). Synthetic birds; names are invented words. A check that names 
 import os as _o, sys as _s; _h = _o.path.dirname(_o.path.abspath(__file__)); _s.path.insert(0, next(d for d in (_h, _o.path.join(_h, '..'), _o.path.join(_h, '..', 'e2e')) if _o.path.isfile(_o.path.join(d, '_pageerr.py')))); from _pageerr import perr
 import io, os, re, sys, tempfile
 from playwright.sync_api import sync_playwright
+from _call import call                       # noqa: E402  TF-15
 from pypdf import PdfReader
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'sync'))
@@ -33,7 +34,7 @@ passed = failed = 0
 def check(n, ok, d=''):
     global passed, failed
     passed += bool(ok); failed += (not ok); print(f"  {'✓' if ok else '✗'} {n}{('  ' + str(d)[:600]) if not ok and d != '' else ''}")
-def run(pg, js, *a): return pg.evaluate(f"async (a) => {{ const db = await window.__zajilDb; return ({js})(db, ...a); }}", list(a))
+def run(pg, js, *a): return call(pg, f"async (a) => {{ const db = await window.__zajilDb; return ({js})(db, ...a); }}", list(a))   # TF-15: started, waited for on the page, read — see _call.py
 MM = 96 / 25.4
 PAGE = {'a4': (297 * MM, 210 * MM), 'story': (108 * MM, 192 * MM)}
 PT = {'a4': (841.89, 595.28), 'story': (306.14, 544.25)}
